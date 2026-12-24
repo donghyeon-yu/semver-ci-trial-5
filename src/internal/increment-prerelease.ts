@@ -19,7 +19,7 @@ const isPrereleaseIdentifier = (prerelease: Identifier[], identifier: string, ig
 
 export const incrementPrerelease = (version: SemVer, identifier?: string, identifierBase?: IdentifierBase) => {
   const { ignoreCase } = version;
-  const base = Number(identifierBase) ? 1 : 0;
+  const base = Number(identifierBase ?? 0);
 
   if (version.prerelease.length === 0) {
     version.prerelease = [base];
@@ -28,7 +28,7 @@ export const incrementPrerelease = (version: SemVer, identifier?: string, identi
     while (--i >= 0) {
       const item = version.prerelease[i];
       if (typeof item === "number") {
-        version.prerelease[i] = item + 1;
+        version.prerelease[i] = Math.max(item + 1, base);
         i = -2;
       }
     }

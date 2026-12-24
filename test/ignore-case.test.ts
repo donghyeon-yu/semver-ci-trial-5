@@ -10,6 +10,7 @@ import { compareIgnoreCase } from "semver/functions/compare-ignore-case";
 import { eq } from "semver/functions/eq";
 import { gt } from "semver/functions/gt";
 import { inc } from "semver/functions/inc";
+import { nextInChannel } from "semver/functions/next-in-channel";
 import { neq } from "semver/functions/neq";
 import { satisfies } from "semver/functions/satisfies";
 import { sort } from "semver/functions/sort";
@@ -99,6 +100,8 @@ test("An increment goes on with an identifier in another case", () => {
   assert.deepEqual(inc("1.0.0-Alpha.Beta.1", "prerelease", options, "alpha.beta"), "1.0.0-Alpha.Beta.2");
   assert.deepEqual(inc("1.0.0-RC.1", "prerelease", options, "beta"), "1.0.0-beta.0");
   assert.deepEqual(inc("1.0.0-RC.x", "prerelease", options, "rc"), "1.0.0-RC.0");
+  assert.deepEqual(inc("1.0.0-RC.1", "prerelease", options, "rc", 5), "1.0.0-RC.5");
+  assert.deepEqual(nextInChannel(["1.0.0-RC.7"], "1.0.0-rc.1", options), "1.0.0-rc.8");
 });
 
 test("An identifier that is there in another case exists already", () => {
