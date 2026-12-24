@@ -112,3 +112,11 @@ test("Ranges of builds are compared with a version and with each other", () => {
   assert.deepEqual(subset(">=1.4.0+5", ">=1.4.0+7", options), false);
   assert.deepEqual(intersects("1.4.0+7", ">=1.4.0+8", options), false);
 });
+
+test("An exclusion leaves out one build", () => {
+  const r = new Range("^1.4.0 !=1.4.0+7", options);
+  assert.deepEqual(r.range, ">=1.4.0 <1.4.0+7||>1.4.0+7 <2.0.0-0");
+  assert.deepEqual(r.test("1.4.0+7"), false);
+  assert.deepEqual(r.test("1.4.0+8"), true);
+  assert.deepEqual(new Range("^1.0.0 !=1.4+7", options).range, new Range("^1.0.0 !=1.4").range);
+});
