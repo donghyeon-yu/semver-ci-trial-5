@@ -1,6 +1,6 @@
 import { Comparator } from "semver/classes/comparator";
 import { SemVer } from "semver/classes/semver";
-import { FLAG_INCLUDE_PRERELEASE, FLAG_LOOSE } from "semver/internal/constants";
+import { FLAG_INCLUDE_BUILD, FLAG_INCLUDE_PRERELEASE, FLAG_LOOSE } from "semver/internal/constants";
 import { LRUCache } from "semver/internal/lrucache";
 import { parseOptions } from "semver/internal/parse-options";
 import type { Options, OptionsOrLoose } from "semver/internal/parse-options";
@@ -13,6 +13,7 @@ export class Range {
   declare options: Options;
   declare loose: boolean;
   declare includePrerelease: boolean;
+  declare includeBuild: boolean;
   declare raw: string;
   declare set: Comparator[][];
   declare formatted: string | undefined;
@@ -23,7 +24,8 @@ export class Range {
     if (range instanceof Range) {
       if (
         range.loose === !!parsedOptions.loose &&
-        range.includePrerelease === !!parsedOptions.includePrerelease
+        range.includePrerelease === !!parsedOptions.includePrerelease &&
+        range.includeBuild === !!parsedOptions.includeBuild
       ) {
         return range;
       } else {
@@ -41,6 +43,7 @@ export class Range {
     this.options = parsedOptions;
     this.loose = !!parsedOptions.loose;
     this.includePrerelease = !!parsedOptions.includePrerelease;
+    this.includeBuild = !!parsedOptions.includeBuild;
 
     this.raw = range.trim().replace(SPACE_CHARACTERS, " ");
 
@@ -99,10 +102,12 @@ export class Range {
   }
 
   parseRange(range: string) {
-    range = range.replace(BUILDSTRIPRE, "");
+    range = this.options.includeBuild ? removeBuildOfPartialVersions(range) : removeBuild(range);
 
     const memoOpts =
-      (this.options.includePrerelease ? FLAG_INCLUDE_PRERELEASE : 0) | (this.options.loose ? FLAG_LOOSE : 0);
+      (this.options.includePrerelease ? FLAG_INCLUDE_PRERELEASE : 0) |
+      (this.options.loose ? FLAG_LOOSE : 0) |
+      (this.options.includeBuild ? FLAG_INCLUDE_BUILD : 0);
     const memoKey = memoOpts + ":" + range;
     const cached = cache.get(memoKey);
     if (cached) {
@@ -218,7 +223,6 @@ const isSatisfiable = (comparators: Comparator[], options?: OptionsOrLoose) => {
 };
 
 const parseComparator = (comp: string, options: Options) => {
-  comp = comp.replace(re[t.BUILD], "");
   comp = replaceCarets(comp, options);
   comp = replaceTildes(comp, options);
   comp = replaceXRanges(comp, options);
@@ -227,6 +231,20 @@ const parseComparator = (comp: string, options: Options) => {
 };
 
 const isX = (id: string | undefined) => !id || id.toLowerCase() === "x" || id === "*";
+
+const removeBuild = (range: string) => range.replace(BUILDSTRIPRE, "");
+
+const FIRST_PARTS = new RegExp(
+  `^[<>=~^v]*(${src[t.XRANGEIDENTIFIERLOOSE]})(?:\\.(${src[t.XRANGEIDENTIFIERLOOSE]})(?:\\.(${src[t.XRANGEIDENTIFIERLOOSE]}))?)?`
+);
+
+const removeBuildOfPartialVersions = (range: string) =>
+  range.replace(/\S+/g, (comp) => {
+    const [, M, m, p] = comp.match(FIRST_PARTS) ?? [];
+    return isX(M) || isX(m) || isX(p) ? removeBuild(comp) : comp;
+  });
+
+const buildSuffix = (build: string | undefined) => (build ? `+${build}` : "");
 
 const invalidXRangeOrder = (M: string, m: string, p: string) => (isX(M) && !isX(m)) || (isX(m) && p && !isX(p));
 
@@ -241,7 +259,8 @@ const replaceTildes = (comp: string, options: Options) => {
 const replaceTilde = (comp: string, options: Options) => {
   const r = options.loose ? re[t.TILDELOOSE] : re[t.TILDE];
   const z = options.includePrerelease ? "-0" : "";
-  return comp.replace(r, (_: string, M: string, m: string, p: string, pr: string) => {
+  return comp.replace(r, (_: string, M: string, m: string, p: string, pr: string, b: string | undefined) => {
+    const build = buildSuffix(b);
     let ret;
 
     if (isX(M)) {
@@ -251,9 +270,9 @@ const replaceTilde = (comp: string, options: Options) => {
     } else if (isX(p)) {
       ret = `>=${M}.${m}.0${z} <${M}.${+m + 1}.0-0`;
     } else if (pr) {
-      ret = `>=${M}.${m}.${p}-${pr} <${M}.${+m + 1}.0-0`;
+      ret = `>=${M}.${m}.${p}-${pr}${build} <${M}.${+m + 1}.0-0`;
     } else {
-      ret = `>=${M}.${m}.${p} <${M}.${+m + 1}.0-0`;
+      ret = `>=${M}.${m}.${p}${build} <${M}.${+m + 1}.0-0`;
     }
 
     return ret;
@@ -271,7 +290,8 @@ const replaceCarets = (comp: string, options: Options) => {
 const replaceCaret = (comp: string, options: Options) => {
   const r = options.loose ? re[t.CARETLOOSE] : re[t.CARET];
   const z = options.includePrerelease ? "-0" : "";
-  return comp.replace(r, (_: string, M: string, m: string, p: string, pr: string) => {
+  return comp.replace(r, (_: string, M: string, m: string, p: string, pr: string, b: string | undefined) => {
+    const build = buildSuffix(b);
     let ret;
 
     if (isX(M)) {
@@ -287,22 +307,22 @@ const replaceCaret = (comp: string, options: Options) => {
     } else if (pr) {
       if (M === "0") {
         if (m === "0") {
-          ret = `>=${M}.${m}.${p}-${pr} <${M}.${m}.${+p + 1}-0`;
+          ret = `>=${M}.${m}.${p}-${pr}${build} <${M}.${m}.${+p + 1}-0`;
         } else {
-          ret = `>=${M}.${m}.${p}-${pr} <${M}.${+m + 1}.0-0`;
+          ret = `>=${M}.${m}.${p}-${pr}${build} <${M}.${+m + 1}.0-0`;
         }
       } else {
-        ret = `>=${M}.${m}.${p}-${pr} <${+M + 1}.0.0-0`;
+        ret = `>=${M}.${m}.${p}-${pr}${build} <${+M + 1}.0.0-0`;
       }
     } else {
       if (M === "0") {
         if (m === "0") {
-          ret = `>=${M}.${m}.${p} <${M}.${m}.${+p + 1}-0`;
+          ret = `>=${M}.${m}.${p}${build} <${M}.${m}.${+p + 1}-0`;
         } else {
-          ret = `>=${M}.${m}.${p} <${M}.${+m + 1}.0-0`;
+          ret = `>=${M}.${m}.${p}${build} <${M}.${+m + 1}.0-0`;
         }
       } else {
-        ret = `>=${M}.${m}.${p} <${+M + 1}.0.0-0`;
+        ret = `>=${M}.${m}.${p}${build} <${+M + 1}.0.0-0`;
       }
     }
 
@@ -399,12 +419,13 @@ const hyphenReplace =
     fm: string,
     fp: string,
     fpr: string,
-    fb: string,
+    fb: string | undefined,
     to: string,
     tM: string,
     tm: string,
     tp: string,
-    tpr: string
+    tpr: string,
+    tb: string | undefined
   ) => {
     if (isX(fM)) {
       from = "";
@@ -412,7 +433,7 @@ const hyphenReplace =
       from = `>=${fM}.0.0${incPr ? "-0" : ""}`;
     } else if (isX(fp)) {
       from = `>=${fM}.${fm}.0${incPr ? "-0" : ""}`;
-    } else if (fpr) {
+    } else if (fpr || fb) {
       from = `>=${from}`;
     } else {
       from = `>=${from}${incPr ? "-0" : ""}`;
@@ -425,8 +446,8 @@ const hyphenReplace =
     } else if (isX(tp)) {
       to = `<${tM}.${+tm + 1}.0-0`;
     } else if (tpr) {
-      to = `<=${tM}.${tm}.${tp}-${tpr}`;
-    } else if (incPr) {
+      to = `<=${tM}.${tm}.${tp}-${tpr}${buildSuffix(tb)}`;
+    } else if (incPr && !tb) {
       to = `<${tM}.${tm}.${+tp + 1}-0`;
     } else {
       to = `<=${to}`;
