@@ -46,7 +46,7 @@ export class Range {
 
     this.set = this.raw
       .split("||")
-      .map((r) => this.parseRange(r.trim().replace(re[t.COMMA], commaReplace)))
+      .flatMap((r) => this.parsePart(r.trim().replace(re[t.COMMA], commaReplace)))
       .filter((c) => c.length);
 
     if (!this.set.length) {
@@ -96,6 +96,26 @@ export class Range {
 
   toString() {
     return this.range;
+  }
+
+  parsePart(part: string) {
+    part = part.replace(BUILDSTRIPRE, "");
+
+    const exclusion = re[this.options.loose ? t.EXCLUSIONLOOSE : t.EXCLUSION];
+    const excluded = [...part.matchAll(exclusion)].map(partialVersionOf);
+    if (excluded.length === 0) {
+      return [this.parseRange(part)];
+    }
+
+    let sets = [this.parseRange(part.replace(exclusion, "").trim())];
+    for (const version of excluded) {
+      const below = this.parseRange(`<${version}`);
+      const above = this.parseRange(`>${version}`);
+      sets = sets
+        .flatMap((set) => [tightestSet([...set, ...below]), tightestSet([...set, ...above])])
+        .filter((set) => set !== undefined);
+    }
+    return sets.length ? sets : [[new Comparator("<0.0.0-0", this.options)]];
   }
 
   parseRange(range: string) {
@@ -200,6 +220,36 @@ const BUILDSTRIPRE = new RegExp(src[t.BUILD], "g");
 const isNullSet = (c: Comparator) => c.value === "<0.0.0-0";
 
 const isAny = (c: Comparator) => c.value === "";
+
+const partialVersionOf = ([, M, m, p, pr]: RegExpExecArray) =>
+  [M, m, p].filter((part) => part !== undefined).join(".") + (pr ? `-${pr}` : "");
+
+const tightestSet = (comparators: Comparator[]) => {
+  const exact = comparators.find((c) => c.operator === "" && !isAny(c));
+  if (exact) {
+    return comparators.every((c) => c.test(exact.semver)) ? [exact] : undefined;
+  }
+
+  const lower = comparators.filter((c) => c.operator.startsWith(">")).reduce(higherLowerBound, undefined);
+  const upper = comparators.filter((c) => c.operator.startsWith("<")).reduce(lowerUpperBound, undefined);
+  if (lower && upper) {
+    const order = lower.semver.compare(upper.semver);
+    if (order > 0 || (order === 0 && (lower.operator !== ">=" || upper.operator !== "<="))) {
+      return undefined;
+    }
+  }
+  return [lower, upper].filter((bound) => bound !== undefined);
+};
+
+const higherLowerBound = (a: Comparator | undefined, b: Comparator) => {
+  const order = a ? a.semver.compare(b.semver) : -1;
+  return order > 0 || (order === 0 && a.operator === ">") ? a : b;
+};
+
+const lowerUpperBound = (a: Comparator | undefined, b: Comparator) => {
+  const order = a ? a.semver.compare(b.semver) : 1;
+  return order < 0 || (order === 0 && a.operator === "<") ? a : b;
+};
 
 const isSatisfiable = (comparators: Comparator[], options?: OptionsOrLoose) => {
   let result = true;
