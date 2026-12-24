@@ -2,6 +2,8 @@ import { Comparator } from "semver/classes/comparator";
 import { Range } from "semver/classes/range";
 import { compare } from "semver/functions/compare";
 import { satisfies } from "semver/functions/satisfies";
+import { foldCase } from "semver/internal/fold-case";
+import { parseOptions } from "semver/internal/parse-options";
 import type { Options } from "semver/internal/parse-options";
 
 const { ANY } = Comparator;
@@ -57,7 +59,8 @@ const simpleSubset = (sub: Comparator[], dom: Comparator[], options: Options) =>
     }
   }
 
-  const eqSet = new Set();
+  const { ignoreCase } = parseOptions(options);
+  const eqVersions = new Map();
   let gt, lt;
   for (const c of sub) {
     if (c.operator === ">" || c.operator === ">=") {
@@ -65,11 +68,11 @@ const simpleSubset = (sub: Comparator[], dom: Comparator[], options: Options) =>
     } else if (c.operator === "<" || c.operator === "<=") {
       lt = lowerLT(lt, c, options);
     } else {
-      eqSet.add(c.semver);
+      eqVersions.set(foldCase(c.semver.version, ignoreCase), c.semver);
     }
   }
 
-  if (eqSet.size > 1) {
+  if (eqVersions.size > 1) {
     return null;
   }
 
@@ -83,7 +86,7 @@ const simpleSubset = (sub: Comparator[], dom: Comparator[], options: Options) =>
     }
   }
 
-  for (const eq of eqSet) {
+  for (const eq of eqVersions.values()) {
     if (gt && !satisfies(eq, String(gt), options)) {
       return null;
     }
