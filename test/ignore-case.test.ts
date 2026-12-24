@@ -20,6 +20,7 @@ import { ltr } from "semver/ranges/ltr";
 import { maxSatisfying } from "semver/ranges/max-satisfying";
 import { minSatisfying } from "semver/ranges/min-satisfying";
 import { minVersion } from "semver/ranges/min-version";
+import { newestInChannel } from "semver/ranges/newest-in-channel";
 import { subset } from "semver/ranges/subset";
 
 const options = { ignoreCase: true };
@@ -81,6 +82,7 @@ test("The highest and the lowest version are found in any case", () => {
   assert.deepEqual(maxSatisfying(versions, ">=1.0.0-alpha", options), "1.0.0-RC.1");
   assert.deepEqual(minSatisfying(versions, ">=1.0.0-alpha", options), "1.0.0-beta.2");
   assert.deepEqual(maxSatisfying(["1.0.0-RC.2", "1.0.0-beta.2"], ">=1.0.0-alpha"), "1.0.0-beta.2");
+  assert.deepEqual(newestInChannel(["1.0.0-RC.2", "1.0.0-beta.2"], "1.0.0-rc.1", options), "1.0.0-RC.2");
 });
 
 test("A list is sorted without regard to case", () => {
