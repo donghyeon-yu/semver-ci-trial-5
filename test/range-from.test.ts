@@ -29,3 +29,12 @@ test("Ranges with and without build metadata do not share their sets", () => {
   assert.deepEqual(new Range(new Range("1.2.3+7"), options).range, "1.2.3+7");
   assert.deepEqual(new Range(r).range, "1.2.3");
 });
+
+test("Ranges that read the case in two ways do not share their sets", () => {
+  const options = { ignoreCase: true };
+  const r = new Range("1.2.3-RC", options);
+  assert.deepEqual(new Range("1.2.3-RC").set[0] === r.set[0], false);
+  assert.deepEqual(new Range(r, options) === r, true);
+  assert.deepEqual(new Range(new Range("1.2.3-RC"), options).test("1.2.3-rc"), true);
+  assert.deepEqual(new Range(r).test("1.2.3-rc"), false);
+});

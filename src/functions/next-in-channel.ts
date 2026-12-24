@@ -1,6 +1,8 @@
 import type { SemVer } from "semver/classes/semver";
 import { channel } from "semver/functions/channel";
 import { parse } from "semver/functions/parse";
+import { foldCase } from "semver/internal/fold-case";
+import { parseOptions } from "semver/internal/parse-options";
 import type { OptionsOrLoose } from "semver/internal/parse-options";
 
 const numberAfter = (channelOfVersion: string, version: SemVer) => {
@@ -19,10 +21,13 @@ export const nextInChannel = (
     return null;
   }
 
+  const { ignoreCase } = parseOptions(options);
+  const isWanted = (name: string | null) => foldCase(name, ignoreCase) === foldCase(wanted, ignoreCase);
+
   let next = numberAfter(wanted, parsed) ?? 0n;
   for (const text of versions) {
     const published = parse(text, options);
-    if (!published || published.compareMain(parsed) !== 0 || channel(published, options) !== wanted) {
+    if (!published || published.compareMain(parsed) !== 0 || !isWanted(channel(published, options))) {
       continue;
     }
     const taken = numberAfter(wanted, published);

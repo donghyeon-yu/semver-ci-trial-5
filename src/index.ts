@@ -12,6 +12,7 @@ export { channel } from "semver/functions/channel";
 export { compare } from "semver/functions/compare";
 export { rcompare } from "semver/functions/rcompare";
 export { compareLoose } from "semver/functions/compare-loose";
+export { compareIgnoreCase } from "semver/functions/compare-ignore-case";
 export { compareBuild } from "semver/functions/compare-build";
 export { sort } from "semver/functions/sort";
 export { rsort } from "semver/functions/rsort";

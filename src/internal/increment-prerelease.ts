@@ -1,14 +1,15 @@
 import type { Identifier, IdentifierBase, SemVer } from "semver/classes/semver";
+import { foldCase } from "semver/internal/fold-case";
 import { compareIdentifiers } from "semver/internal/identifiers";
 
-const isPrereleaseIdentifier = (prerelease: Identifier[], identifier: string) => {
+const isPrereleaseIdentifier = (prerelease: Identifier[], identifier: string, ignoreCase: boolean) => {
   const identifiers = identifier.split(".");
   if (identifiers.length > prerelease.length) {
     return false;
   }
 
   for (let i = 0; i < identifiers.length; i++) {
-    if (compareIdentifiers(prerelease[i], identifiers[i]) !== 0) {
+    if (compareIdentifiers(foldCase(prerelease[i], ignoreCase), foldCase(identifiers[i], ignoreCase)) !== 0) {
       return false;
     }
   }
@@ -17,6 +18,7 @@ const isPrereleaseIdentifier = (prerelease: Identifier[], identifier: string) =>
 };
 
 export const incrementPrerelease = (version: SemVer, identifier?: string, identifierBase?: IdentifierBase) => {
+  const { ignoreCase } = version;
   const base = Number(identifierBase ?? 0);
 
   if (version.prerelease.length === 0) {
@@ -31,21 +33,25 @@ export const incrementPrerelease = (version: SemVer, identifier?: string, identi
       }
     }
     if (i === -1) {
-      if (identifier === version.prerelease.join(".") && identifierBase === false) {
+      if (
+        identifierBase === false &&
+        foldCase(identifier, ignoreCase) === foldCase(version.prerelease.join("."), ignoreCase)
+      ) {
         throw new Error("invalid increment argument: identifier already exists");
       }
       version.prerelease.push(base);
     }
   }
   if (identifier) {
-    const prerelease = identifierBase === false ? [identifier] : [identifier, base];
-    if (isPrereleaseIdentifier(version.prerelease, identifier)) {
-      const prereleaseBase = version.prerelease[identifier.split(".").length];
-      if (Number.isNaN(Number(prereleaseBase))) {
-        version.prerelease = prerelease;
+    const prereleaseOf = (label: string) => (identifierBase === false ? [label] : [label, base]);
+    if (isPrereleaseIdentifier(version.prerelease, identifier, ignoreCase)) {
+      const { length } = identifier.split(".");
+      if (Number.isNaN(Number(version.prerelease[length]))) {
+        const written = ignoreCase ? version.prerelease.slice(0, length).join(".") : identifier;
+        version.prerelease = prereleaseOf(written);
       }
     } else {
-      version.prerelease = prerelease;
+      version.prerelease = prereleaseOf(identifier);
     }
   }
 };
