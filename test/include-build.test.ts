@@ -75,7 +75,7 @@ test("A caret and a tilde start at a build", () => {
 });
 
 test("A partial version loses its build metadata", () => {
-  for (const partial of ["1", "1.4", "1.4.x", ">=1.4", "> 1.4", "~1.4", "~> 1", "^ 1.4", "v1.4", "1.4 - 2"]) {
+  for (const partial of ["1", "1.4", "1.4.x", ">=1.4", "> 1.4", "~1.4", "~> 1", "^ 1.4", "v1.4", "1.4 - 2", "1.4.0-rc.*", "^1.4.0-*"]) {
     assert.deepEqual(new Range(`${partial}+7.a`, options).range, new Range(partial).range);
   }
   assert.deepEqual(new Range("1.4+7 - 2.0.0-dev+8", options).range, ">=1.4.0 <=2.0.0-dev+8");
