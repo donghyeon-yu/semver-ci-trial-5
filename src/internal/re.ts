@@ -173,6 +173,18 @@ createToken("EXCLUSION", `(?:^|\\s)!=${src[t.XRANGEPLAIN]}(?=\\s|$)`, true);
 
 createToken("EXCLUSIONLOOSE", `(?:^|\\s)!=${src[t.XRANGEPLAINLOOSE]}(?=\\s|$)`, true);
 
+const WILDCARDOPERATOR = "((?:<|>)?=?|~>?|\\^)";
+
+createToken(
+  "PRERELEASEWILDCARD",
+  `^${WILDCARDOPERATOR}[v=\\s]*(${src[t.MAINVERSION]})-((?:${src[t.PRERELEASEIDENTIFIER]}\\.)*)\\*$`
+);
+
+createToken(
+  "PRERELEASEWILDCARDLOOSE",
+  `^${WILDCARDOPERATOR}[v=\\s]*(${src[t.MAINVERSIONLOOSE]})-((?:${src[t.PRERELEASEIDENTIFIERLOOSE]}\\.)*)\\*$`
+);
+
 createToken("COMMA", "([^\\s,])\\s*,\\s*(?=[^\\s,])", true);
 
 export const commaReplace = "$1 ";
