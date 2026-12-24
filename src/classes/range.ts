@@ -46,7 +46,7 @@ export class Range {
 
     this.set = this.raw
       .split("||")
-      .map((r) => this.parseRange(r.trim()))
+      .flatMap((r) => this.parsePart(r.trim()))
       .filter((c) => c.length);
 
     if (!this.set.length) {
@@ -96,6 +96,26 @@ export class Range {
 
   toString() {
     return this.range;
+  }
+
+  parsePart(part: string) {
+    part = part.replace(BUILDSTRIPRE, "");
+
+    const exclusion = re[this.options.loose ? t.EXCLUSIONLOOSE : t.EXCLUSION];
+    const excluded = [...part.matchAll(exclusion)].map(partialVersionOf);
+    if (excluded.length === 0) {
+      return [this.parseRange(part)];
+    }
+
+    let sets = [this.parseRange(part.replace(exclusion, "").trim())];
+    for (const version of excluded) {
+      const below = this.parseRange(`<${version}`);
+      const above = this.parseRange(`>${version}`);
+      sets = sets
+        .flatMap((set) => [tightestSet([...set, ...below]), tightestSet([...set, ...above])])
+        .filter((set) => set !== undefined);
+    }
+    return sets.length ? sets : [[new Comparator("<0.0.0-0", this.options)]];
   }
 
   parseRange(range: string) {
@@ -201,6 +221,36 @@ const isNullSet = (c: Comparator) => c.value === "<0.0.0-0";
 
 const isAny = (c: Comparator) => c.value === "";
 
+const partialVersionOf = ([, M, m, p, pr]: RegExpExecArray) =>
+  [M, m, p].filter((part) => part !== undefined).join(".") + (pr ? `-${pr}` : "");
+
+const tightestSet = (comparators: Comparator[]) => {
+  const exact = comparators.find((c) => c.operator === "" && !isAny(c));
+  if (exact) {
+    return comparators.every((c) => c.test(exact.semver)) ? [exact] : undefined;
+  }
+
+  const lower = comparators.filter((c) => c.operator.startsWith(">")).reduce(higherLowerBound, undefined);
+  const upper = comparators.filter((c) => c.operator.startsWith("<")).reduce(lowerUpperBound, undefined);
+  if (lower && upper) {
+    const order = lower.semver.compare(upper.semver);
+    if (order > 0 || (order === 0 && (lower.operator !== ">=" || upper.operator !== "<="))) {
+      return undefined;
+    }
+  }
+  return [lower, upper].filter((bound) => bound !== undefined);
+};
+
+const higherLowerBound = (a: Comparator | undefined, b: Comparator) => {
+  const order = a ? a.semver.compare(b.semver) : -1;
+  return order > 0 || (order === 0 && a.operator === ">") ? a : b;
+};
+
+const lowerUpperBound = (a: Comparator | undefined, b: Comparator) => {
+  const order = a ? a.semver.compare(b.semver) : 1;
+  return order < 0 || (order === 0 && a.operator === "<") ? a : b;
+};
+
 const isSatisfiable = (comparators: Comparator[], options?: OptionsOrLoose) => {
   let result = true;
   const remainingComparators = comparators.slice();
@@ -219,11 +269,49 @@ const isSatisfiable = (comparators: Comparator[], options?: OptionsOrLoose) => {
 
 const parseComparator = (comp: string, options: Options) => {
   comp = comp.replace(re[t.BUILD], "");
+  comp = replacePrereleaseWildcard(comp, options);
   comp = replaceCarets(comp, options);
   comp = replaceTildes(comp, options);
   comp = replaceXRanges(comp, options);
   comp = replaceStars(comp);
   return comp;
+};
+
+const raiseIdentifier = (identifier: string) =>
+  /^\d+$/.test(identifier) ? String(BigInt(identifier) + 1n) : `${identifier}-`;
+
+const firstVersionPastWildcard = (release: string, beginning: string) => {
+  if (beginning === "") {
+    return release;
+  }
+  const identifiers = beginning.slice(0, -1).split(".");
+  const last = identifiers.pop();
+  return `${release}-${[...identifiers, raiseIdentifier(last)].join(".")}`;
+};
+
+const replacePrereleaseWildcard = (comp: string, options: Options) => {
+  const r = options.loose ? re[t.PRERELEASEWILDCARDLOOSE] : re[t.PRERELEASEWILDCARD];
+  const m = comp.match(r);
+  if (!m) {
+    return comp;
+  }
+
+  const operator = m[1];
+  const release = m[2];
+  const beginning = m[6];
+  const lowest = `${release}-${beginning}0`;
+  const past = firstVersionPastWildcard(release, beginning);
+
+  if (operator === "" || operator === "=") {
+    return `>=${lowest} <${past}`;
+  }
+  if (operator === ">") {
+    return `>=${past}`;
+  }
+  if (operator === "<=") {
+    return `<${past}`;
+  }
+  return `${operator}${lowest}`;
 };
 
 const isX = (id: string | undefined) => !id || id.toLowerCase() === "x" || id === "*";
