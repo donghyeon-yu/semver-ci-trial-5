@@ -184,3 +184,7 @@ createToken(
   "PRERELEASEWILDCARDLOOSE",
   `^${WILDCARDOPERATOR}[v=\\s]*(${src[t.MAINVERSIONLOOSE]})-((?:${src[t.PRERELEASEIDENTIFIERLOOSE]}\\.)*)\\*$`
 );
+
+createToken("COMMA", "([^\\s,])\\s*,\\s*(?=[^\\s,])", true);
+
+export const commaReplace = "$1 ";
