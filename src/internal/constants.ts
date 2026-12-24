@@ -43,3 +43,5 @@ export const RANGE_OPERATORS = ["=", "!=", "<", "<=", ">", ">=", "~", "^"];
 export const FLAG_INCLUDE_PRERELEASE = 0b001;
 
 export const FLAG_LOOSE = 0b010;
+
+export const FLAG_INCLUDE_BUILD = 0b100;
