@@ -133,3 +133,12 @@ test("Ranges that differ in case only meet", () => {
   assert.deepEqual(subset("1.0.0-RC", ">=1.0.0-rc"), false);
   assert.deepEqual(subset("1.0.0-RC 1.0.0-rc", "2.0.0", options), false);
 });
+
+test("The options for the case and for build metadata hold together", () => {
+  const both = { ignoreCase: true, includeBuild: true };
+  assert.deepEqual(compare("1.0.0-RC+B", "1.0.0-rc+b", both), 0);
+  assert.deepEqual(compare("1.0.0-RC+B", "1.0.0-rc+a", both), 1);
+  assert.deepEqual(satisfies("1.0.0+abc", "1.0.0+ABC", both), true);
+  assert.deepEqual(satisfies("1.0.0+abc", "1.0.0+ABC", { includeBuild: true }), false);
+  assert.deepEqual(minVersion(">=1.0.0+b >=1.0.0+C", both).version, "1.0.0+C");
+});

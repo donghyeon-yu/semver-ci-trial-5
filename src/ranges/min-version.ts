@@ -1,18 +1,21 @@
 import { Range } from "semver/classes/range";
 import { SemVer } from "semver/classes/semver";
 import { gt } from "semver/functions/gt";
+import { parseOptions } from "semver/internal/parse-options";
 import type { OptionsOrLoose } from "semver/internal/parse-options";
 
 export const minVersion = (range: Range | string, loose?: OptionsOrLoose) => {
   range = new Range(range, loose);
-  const { ignoreCase } = range;
+  const { includeBuild, ignoreCase } = parseOptions(loose);
+  const options = includeBuild ? { includeBuild: true } : undefined;
+  const comparing = { includeBuild, ignoreCase };
 
-  let minver = new SemVer("0.0.0");
+  let minver = new SemVer("0.0.0", options);
   if (range.test(minver)) {
     return minver;
   }
 
-  minver = new SemVer("0.0.0-0");
+  minver = new SemVer("0.0.0-0", options);
   if (range.test(minver)) {
     return minver;
   }
@@ -23,10 +26,12 @@ export const minVersion = (range: Range | string, loose?: OptionsOrLoose) => {
 
     let setMin = null;
     comparators.forEach((comparator) => {
-      const compver = new SemVer(comparator.semver.version);
+      const compver = new SemVer(comparator.semver.version, options);
       switch (comparator.operator) {
         case ">":
-          if (compver.prerelease.length === 0) {
+          if (compver.includeBuild) {
+            compver.build.push("0");
+          } else if (compver.prerelease.length === 0) {
             compver.patch++;
           } else {
             compver.prerelease.push(0);
@@ -34,7 +39,7 @@ export const minVersion = (range: Range | string, loose?: OptionsOrLoose) => {
           compver.raw = compver.format();
         case "":
         case ">=":
-          if (!setMin || gt(compver, setMin, { ignoreCase })) {
+          if (!setMin || gt(compver, setMin, comparing)) {
             setMin = compver;
           }
           break;
@@ -45,7 +50,7 @@ export const minVersion = (range: Range | string, loose?: OptionsOrLoose) => {
           throw new Error(`Unexpected operation: ${comparator.operator}`);
       }
     });
-    if (setMin && (!minver || gt(minver, setMin, { ignoreCase }))) {
+    if (setMin && (!minver || gt(minver, setMin, comparing))) {
       minver = setMin;
     }
   }

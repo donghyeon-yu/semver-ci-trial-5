@@ -58,7 +58,8 @@ export class Comparator {
     if (!m[2]) {
       this.semver = ANY;
     } else {
-      this.semver = new SemVer(m[2], { loose: this.options.loose, ignoreCase: this.options.ignoreCase });
+      const { loose, includeBuild, ignoreCase } = this.options;
+      this.semver = new SemVer(m[2], { loose, includeBuild, ignoreCase });
     }
   }
 
