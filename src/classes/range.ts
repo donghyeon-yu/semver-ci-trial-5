@@ -274,11 +274,49 @@ const isSatisfiable = (comparators: Comparator[], options?: OptionsOrLoose) => {
 
 const parseComparator = (comp: string, options: Options) => {
   comp = comp.replace(re[t.BUILD], "");
+  comp = replacePrereleaseWildcard(comp, options);
   comp = replaceCarets(comp, options);
   comp = replaceTildes(comp, options);
   comp = replaceXRanges(comp, options);
   comp = replaceStars(comp);
   return comp;
+};
+
+const raiseIdentifier = (identifier: string) =>
+  /^\d+$/.test(identifier) ? String(BigInt(identifier) + 1n) : `${identifier}-`;
+
+const firstVersionPastWildcard = (release: string, beginning: string) => {
+  if (beginning === "") {
+    return release;
+  }
+  const identifiers = beginning.slice(0, -1).split(".");
+  const last = identifiers.pop();
+  return `${release}-${[...identifiers, raiseIdentifier(last)].join(".")}`;
+};
+
+const replacePrereleaseWildcard = (comp: string, options: Options) => {
+  const r = options.loose ? re[t.PRERELEASEWILDCARDLOOSE] : re[t.PRERELEASEWILDCARD];
+  const m = comp.match(r);
+  if (!m) {
+    return comp;
+  }
+
+  const operator = m[1];
+  const release = m[2];
+  const beginning = m[6];
+  const lowest = `${release}-${beginning}0`;
+  const past = firstVersionPastWildcard(release, beginning);
+
+  if (operator === "" || operator === "=") {
+    return `>=${lowest} <${past}`;
+  }
+  if (operator === ">") {
+    return `>=${past}`;
+  }
+  if (operator === "<=") {
+    return `<${past}`;
+  }
+  return `${operator}${lowest}`;
 };
 
 const isX = (id: string | undefined) => !id || id.toLowerCase() === "x" || id === "*";

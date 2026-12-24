@@ -73,6 +73,7 @@ test("A range admits a version in another case", () => {
   assert.deepEqual(satisfies("1.0.0-Alpha", "^1.0.0-beta", options), false);
   assert.deepEqual(satisfies("1.0.0-rc.1", ">=1.0.0-beta !=1.0.0-RC.1", options), false);
   assert.deepEqual(satisfies("1.0.0-rc.2", ">=1.0.0-beta !=1.0.0-RC.1", options), true);
+  assert.deepEqual(satisfies("1.0.0-rc.2", "1.0.0-RC.*", options), true);
 });
 
 test("The highest and the lowest version are found in any case", () => {
