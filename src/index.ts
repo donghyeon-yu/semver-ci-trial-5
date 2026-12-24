@@ -39,6 +39,7 @@ export { ltr } from "semver/ranges/ltr";
 export { intersects } from "semver/ranges/intersects";
 export { simplifyRange } from "semver/ranges/simplify";
 export { subset } from "semver/ranges/subset";
+export { excludeAffected } from "semver/ranges/exclude-affected";
 export { SemVer } from "semver/classes/semver";
 export { re, src, t as tokens } from "semver/internal/re";
 export { SEMVER_SPEC_VERSION, RELEASE_TYPES, RANGE_OPERATORS } from "semver/internal/constants";

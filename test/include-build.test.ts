@@ -10,6 +10,7 @@ import { inc } from "semver/functions/inc";
 import { satisfies } from "semver/functions/satisfies";
 import { truncate } from "semver/functions/truncate";
 import { valid } from "semver/functions/valid";
+import { excludeAffected } from "semver/ranges/exclude-affected";
 import { gtr } from "semver/ranges/gtr";
 import { intersects } from "semver/ranges/intersects";
 import { ltr } from "semver/ranges/ltr";
@@ -119,4 +120,9 @@ test("An exclusion leaves out one build", () => {
   assert.deepEqual(r.test("1.4.0+7"), false);
   assert.deepEqual(r.test("1.4.0+8"), true);
   assert.deepEqual(new Range("^1.0.0 !=1.4+7", options).range, new Range("^1.0.0 !=1.4").range);
+});
+
+test("Commas and affected versions keep their builds", () => {
+  assert.deepEqual(new Range(">=1.4.0+7, <1.4.0+9", options).range, ">=1.4.0+7 <1.4.0+9");
+  assert.deepEqual(excludeAffected(["1.4.0+7", "1.4.0+8", "1.4.0+9"], "^1.4.0", "<1.4.0+9", options), "^1.4.0 !=1.4.0+7 !=1.4.0+8");
 });
